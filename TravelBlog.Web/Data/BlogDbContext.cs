@@ -13,6 +13,8 @@ public class BlogDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<Post> Posts => Set<Post>();
 
+    public DbSet<PostSection> PostSections => Set<PostSection>();
+
     public DbSet<BookClub> BookClubs => Set<BookClub>();
 
     public DbSet<BookClubMembership> BookClubMemberships =>
@@ -78,6 +80,12 @@ public class BlogDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(user => user.Posts)
             .HasForeignKey(post => post.AuthorId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<PostSection>()
+            .HasOne(section => section.Post)
+            .WithMany(post => post.Sections)
+            .HasForeignKey(section => section.PostId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<BookClub>(entity =>
         {

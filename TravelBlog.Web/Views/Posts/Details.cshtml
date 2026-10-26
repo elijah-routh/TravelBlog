@@ -12,6 +12,15 @@
         NutPlaceholders);
     var isPlaceholderImage =
         SiteBranding.IsPlaceholderImage(Model.Post.ImagePath);
+    var sectionDisplays = PostSectionEditor.Describe(Model.Post.Sections);
+    var sectionContents = sectionDisplays
+        .Where(section => section.AnchorId is not null)
+        .ToList();
+
+    string SectionAlt(PostSection section) =>
+        string.IsNullOrWhiteSpace(section.ImageCaption)
+            ? section.Heading ?? "Section photo"
+            : section.ImageCaption;
 }
 
 <article class="content-section">
@@ -83,7 +92,7 @@
 
                 <img
                     src="@postImagePath"
-                    class="img-fluid rounded w-100 mb-4 post-detail-image@(isPlaceholderImage ? " post-card-image--placeholder" : null)"
+                    class="img-fluid rounded mb-4 post-detail-image@(isPlaceholderImage ? " post-card-image--placeholder" : null)"
                     alt="@Model.Post.Title" />
 
                 @if (!string.IsNullOrWhiteSpace(Model.Post.Summary))
@@ -93,9 +102,59 @@
                     </p>
                 }
 
-                <div class="post-content">
-                    @Model.Post.Content
-                </div>
+                @if (Model.IsContactMessage || Model.Post.Sections.Count == 0)
+                {
+                    <div class="post-content">
+                        @Model.Post.Content
+                    </div>
+                }
+                else
+                {
+                    @if (Model.Post.ShowTableOfContents && sectionContents.Count >= 2)
+                    {
+                        <nav class="post-toc" aria-label="Contents">
+                            <p class="post-toc-title">Contents</p>
+                            <ol>
+                                @foreach (var item in sectionContents)
+                                {
+                                    <li>
+                                        <a href="#@item.AnchorId">
+                                            @item.Section.Heading
+                                        </a>
+                                    </li>
+                                }
+                            </ol>
+                        </nav>
+                    }
+
+                    @foreach (var item in sectionDisplays)
+                    {
+                        <section class="post-section" id="@item.AnchorId">
+                            @if (!string.IsNullOrWhiteSpace(item.Section.Heading))
+                            {
+                                <h2>@item.Section.Heading</h2>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(item.Section.ImagePath))
+                            {
+                                <figure class="post-section-figure">
+                                    <img
+                                        src="@SiteBranding.ResolveImageUrl(item.Section.ImagePath, Url)"
+                                        class="img-fluid rounded post-section-image"
+                                        alt="@SectionAlt(item.Section)" />
+                                    @if (!string.IsNullOrWhiteSpace(item.Section.ImageCaption))
+                                    {
+                                        <figcaption>@item.Section.ImageCaption</figcaption>
+                                    }
+                                </figure>
+                            }
+
+                            <div class="post-content">
+                                @item.Section.Body
+                            </div>
+                        </section>
+                    }
+                }
 
                 <hr class="my-5" />
 

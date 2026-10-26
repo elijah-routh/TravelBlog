@@ -222,7 +222,7 @@ public sealed class AuthorizationAndIdentityTests
             Form(token,
                 ("Title", "Ownership test"),
                 ("Slug", slug),
-                ("Content", "The authenticated user owns this."),
+                ("Sections[0].Body", "The authenticated user owns this."),
                 ("Category", "1"),
                 ("IsPublished", "true"),
                 ("AuthorId", other.Id),
@@ -257,7 +257,7 @@ public sealed class AuthorizationAndIdentityTests
             Form(acceptedToken,
                 ("Title", "Accepted boundary"),
                 ("Slug", acceptedSlug),
-                ("Content", new string(
+                ("Sections[0].Body", new string(
                     'a',
                     PostContentLimits.MaximumLength)),
                 ("Category", "1")));
@@ -271,7 +271,7 @@ public sealed class AuthorizationAndIdentityTests
             Form(rejectedToken,
                 ("Title", "Rejected boundary"),
                 ("Slug", rejectedSlug),
-                ("Content", new string(
+                ("Sections[0].Body", new string(
                     'b',
                     PostContentLimits.MaximumLength + 1)),
                 ("Category", "1")));

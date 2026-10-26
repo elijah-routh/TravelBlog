@@ -589,8 +589,11 @@ button.posts-mini-link {
 
 /* Posts */
 .post-detail-image {
+    width: auto;
+    max-width: 100%;
+    height: auto;
     max-height: 520px;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .travel-card img.post-card-image--placeholder,
@@ -612,6 +615,78 @@ button.posts-mini-link {
     font-family: Georgia, "Times New Roman", serif;
     font-size: 1.1rem;
     line-height: 1.85;
+}
+
+.post-toc {
+    margin-bottom: 2rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #d8d2c7;
+    border-radius: 12px;
+    background: #f7f4ee;
+}
+
+.post-toc-title {
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+}
+
+.post-toc ol {
+    margin-bottom: 0;
+    padding-left: 1.25rem;
+}
+
+.post-section + .post-section {
+    margin-top: 2.75rem;
+}
+
+.post-section h2 {
+    margin-bottom: 1rem;
+    scroll-margin-top: 1.5rem;
+}
+
+.post-section-figure {
+    margin: 0 0 1.25rem;
+}
+
+.post-section-image {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 520px;
+    object-fit: contain;
+}
+
+@media (min-width: 768px) {
+    .post-section-figure {
+        max-width: 75%;
+    }
+
+    .post-section-figure .post-section-image {
+        max-height: 420px;
+    }
+}
+
+@media (min-width: 992px) {
+    .post-section-figure {
+        max-width: 60%;
+    }
+
+    .post-section-figure .post-section-image {
+        max-height: 360px;
+    }
+}
+
+.post-section-figure figcaption {
+    margin-top: 0.5rem;
+    color: #6c757d;
+}
+
+.post-section-editor {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border: 1px solid #d8d2c7;
+    border-radius: 12px;
+    background: #fbfaf7;
 }
 
 /* Account settings */

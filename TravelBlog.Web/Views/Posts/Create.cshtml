@@ -41,7 +41,8 @@
                     asp-controller="Posts"
                     asp-action="Create"
                     enctype="multipart/form-data"
-                    method="post">
+                    method="post"
+                    data-post-section-form>
 
                     <div
                         asp-validation-summary="ModelOnly"
@@ -129,23 +130,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label
-                            asp-for="Content"
-                            class="form-label">
-                        </label>
-
-                        <textarea
-                            asp-for="Content"
-                            class="form-control"
-                            rows="14"
-                            maxlength="@PostContentLimits.MaximumLength"
-                            placeholder="Write the complete post here.">
-                        </textarea>
-
-                        <span
-                            asp-validation-for="Content"
-                            class="text-danger">
-                        </span>
+                        <partial name="_PostSectionList" model="Model" />
                     </div>
 
                     <div class="mb-3">
@@ -169,6 +154,21 @@
                             asp-validation-for="FeaturedImage"
                             class="text-danger">
                         </span>
+                    </div>
+
+                    <div class="form-check mb-2">
+                        <input
+                            asp-for="ShowTableOfContents"
+                            class="form-check-input" />
+
+                        <label
+                            asp-for="ShowTableOfContents"
+                            class="form-check-label">
+                            Show a table of contents
+                        </label>
+                        <div class="form-text">
+                            Lists the headings when the post has two or more.
+                        </div>
                     </div>
 
                     <div class="form-check mb-4">

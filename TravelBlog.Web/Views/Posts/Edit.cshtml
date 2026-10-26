@@ -20,7 +20,8 @@
                     asp-action="Edit"
                     asp-route-id="@Model.Id"
                     enctype="multipart/form-data"
-                    method="post">
+                    method="post"
+                    data-post-section-form>
 
                     <input asp-for="Id" type="hidden" />
 
@@ -103,22 +104,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label
-                            asp-for="Content"
-                            class="form-label">
-                        </label>
-
-                        <textarea
-                            asp-for="Content"
-                            class="form-control"
-                            rows="14"
-                            maxlength="@PostContentLimits.MaximumLength">
-                        </textarea>
-
-                        <span
-                            asp-validation-for="Content"
-                            class="text-danger">
-                        </span>
+                        <partial name="_PostSectionList" model="Model" />
                     </div>
 
                     <div class="mb-3">
@@ -166,6 +152,21 @@
                             </label>
                         </div>
                     }
+
+                    <div class="form-check mb-2">
+                        <input
+                            asp-for="ShowTableOfContents"
+                            class="form-check-input" />
+
+                        <label
+                            asp-for="ShowTableOfContents"
+                            class="form-check-label">
+                            Show a table of contents
+                        </label>
+                        <div class="form-text">
+                            Lists the headings when the post has two or more.
+                        </div>
+                    </div>
 
                     <div class="form-check mb-4">
                         <input

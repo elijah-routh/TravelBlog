@@ -26,11 +26,7 @@ public abstract class PostFormViewModel
         ErrorMessage = "The summary cannot exceed 350 characters.")]
     public string? Summary { get; set; }
 
-    [Required(ErrorMessage = "Post content is required.")]
-    [StringLength(
-        PostContentLimits.MaximumLength,
-        ErrorMessage = PostContentLimits.MaximumLengthError)]
-    public string Content { get; set; } = string.Empty;
+    public List<PostSectionFormModel> Sections { get; set; } = [];
 
     [Display(Name = "Featured image")]
     public IFormFile? FeaturedImage { get; set; }
@@ -45,6 +41,9 @@ public abstract class PostFormViewModel
 
     [Display(Name = "Published")]
     public bool IsPublished { get; set; }
+
+    [Display(Name = "Table of contents")]
+    public bool ShowTableOfContents { get; set; }
 }
 
 public sealed class CreatePostViewModel : PostFormViewModel;

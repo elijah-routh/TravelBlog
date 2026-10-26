@@ -35,18 +35,24 @@ public static class ImageUploadValidator
                 bytes.Span.Slice(8, 4).SequenceEqual("WEBP"u8))
         };
 
+    public static Task<ImageValidationResult> ValidateAsync(
+        IFormFile file,
+        CancellationToken cancellationToken) =>
+        ValidateAsync(file, cancellationToken, "featured image");
+
     public static async Task<ImageValidationResult> ValidateAsync(
         IFormFile file,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string imageLabel)
     {
         if (file.Length <= 0)
         {
-            return Invalid("The featured image is empty.");
+            return Invalid($"The {imageLabel} is empty.");
         }
 
         if (file.Length > MaximumFileSize)
         {
-            return Invalid("The featured image cannot exceed 5 MB.");
+            return Invalid($"The {imageLabel} cannot exceed 5 MB.");
         }
 
         var declaredType = file.ContentType

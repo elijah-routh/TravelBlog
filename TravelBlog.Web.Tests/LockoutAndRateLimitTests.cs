@@ -222,7 +222,7 @@ public sealed class LockoutAndRateLimitTests
                 ("Id", editable.Id.ToString()),
                 ("Title", $"Text edit {edit}"),
                 ("Slug", editable.Slug),
-                ("Content", "Text-only update."),
+                ("Sections[0].Body", "Text-only update."),
                 ("Category", "1"),
                 ("IsPublished", "true"));
             using var response = await client.PostAsync(
@@ -412,7 +412,7 @@ public sealed class LockoutAndRateLimitTests
             token,
             ("Title", "Limited image"),
             ("Slug", slug),
-            ("Content", "Image content."),
+            ("Sections[0].Body", "Image content."),
             ("Category", "1"),
             ("IsPublished", "true"));
         var file = new ByteArrayContent(PngBytes);

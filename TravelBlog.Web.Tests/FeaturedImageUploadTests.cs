@@ -40,7 +40,7 @@ public sealed class FeaturedImageUploadTests
             [
                 ("Title", "Uploaded image"),
                 ("Slug", slug),
-                ("Content", "Image upload integration test."),
+                ("Sections[0].Body", "Image upload integration test."),
                 ("Category", "1"),
                 ("IsPublished", "true"),
                 ("AuthorId", other.Id)
@@ -403,7 +403,7 @@ public sealed class FeaturedImageUploadTests
             ("Id", post.Id.ToString()),
             ("Title", $"{post.Title}-edited"),
             ("Slug", post.Slug),
-            ("Content", $"{post.Content} Edited."),
+            ("Sections[0].Body", $"{post.Content} Edited."),
             ("Category", "1"),
             ("IsPublished", "true")
         };
@@ -449,7 +449,7 @@ public sealed class FeaturedImageUploadTests
         [
             ("Title", "Image validation"),
             ("Slug", slug),
-            ("Content", "Image validation integration test."),
+            ("Sections[0].Body", "Image validation integration test."),
             ("Category", "1"),
             ("IsPublished", "true")
         ];

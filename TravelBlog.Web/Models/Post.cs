@@ -55,6 +55,9 @@ public class Post
     [Display(Name = "Published")]
     public bool IsPublished { get; set; }
 
+    [Display(Name = "Table of contents")]
+    public bool ShowTableOfContents { get; set; }
+
     [Display(Name = "Hidden")]
     public bool IsHidden { get; set; }
 
@@ -63,6 +66,8 @@ public class Post
 
     [Display(Name = "Last updated")]
     public DateTime? UpdatedAt { get; set; }
+
+    public ICollection<PostSection> Sections { get; set; } = [];
 
     public ICollection<PostComment> Comments { get; set; } = [];
 

@@ -9,10 +9,22 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using TravelBlog.Web.Authorization;
 using TravelBlog.Web.Data;
+using Microsoft.AspNetCore.Http.Features;
 using TravelBlog.Web.Models;
 using TravelBlog.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize =
+        PostSectionLimits.MaximumRequestBodySize;
+});
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit =
+        PostSectionLimits.MaximumRequestBodySize;
+});
 
 var dataProtection = builder.Services
     .AddDataProtection()

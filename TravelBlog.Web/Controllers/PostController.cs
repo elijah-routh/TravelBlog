@@ -147,6 +147,7 @@ public class PostsController : Controller
         var post = await _context.Posts
             .AsNoTracking()
             .Include(post => post.Author)
+            .Include(post => post.Sections)
             .FirstOrDefaultAsync(post => post.Slug == slug);
 
         if (post is null)
@@ -557,7 +558,10 @@ public class PostsController : Controller
         var currentUser = await _userManager.GetUserAsync(User);
         ViewData["CanCreatePost"] = UserWriteAccess.CanWriteContent(currentUser);
         ViewData["IsBlocked"] = currentUser?.IsBlocked == true;
-        return View(new CreatePostViewModel());
+        return View(new CreatePostViewModel
+        {
+            Sections = [new PostSectionFormModel()]
+        });
     }
 
     // POST: /Posts/Create
@@ -569,6 +573,7 @@ public class PostsController : Controller
     {
         ViewData["CanCreatePost"] = true;
         var userId = _userManager.GetUserId(User);
+        model.Sections ??= [];
 
         if (string.IsNullOrWhiteSpace(userId))
         {
@@ -595,9 +600,18 @@ public class PostsController : Controller
             );
         }
 
+        var sectionUploads = await ValidateSectionImagesAsync(
+            model.Sections,
+            ModelState,
+            cancellationToken);
+        PostSectionEditor.Validate(
+            model.Sections,
+            ModelState,
+            existing: new Dictionary<int, PostSection>());
+
         ImageValidationResult? imageValidation = null;
 
-        if (model.FeaturedImage is not null)
+        if (model.FeaturedImage is { Length: > 0 })
         {
             imageValidation = await ImageUploadValidator.ValidateAsync(
                 model.FeaturedImage,
@@ -616,25 +630,19 @@ public class PostsController : Controller
             return View(model);
         }
 
-        StoredImage? uploadedImage = null;
+        var uploadedImages = await UploadImagesAsync(
+            model.FeaturedImage is { Length: > 0 }
+                ? model.FeaturedImage
+                : null,
+            imageValidation,
+            sectionUploads,
+            cancellationToken);
 
-        if (model.FeaturedImage is not null)
+        if (uploadedImages.RateLimited)
         {
-            using var lease = _imageUploadRateLimiter.Acquire(HttpContext);
-            if (!lease.IsAcquired)
-            {
-                return StatusCode(
-                    StatusCodes.Status429TooManyRequests,
-                    "Too many image uploads. Please try again later.");
-            }
-
-            await using var imageStream =
-                model.FeaturedImage.OpenReadStream();
-            uploadedImage = await _imageStorage.UploadAsync(
-                imageStream,
-                imageValidation!.ContentType!,
-                imageValidation.FileExtension!,
-                cancellationToken);
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                "Too many image uploads. Please try again later.");
         }
 
         var post = new Post
@@ -642,14 +650,19 @@ public class PostsController : Controller
             Title = model.Title,
             Slug = model.Slug,
             Summary = model.Summary,
-            Content = model.Content,
-            ImagePath = uploadedImage?.PublicUrl,
-            ImageObjectKey = uploadedImage?.ObjectKey,
+            ImagePath = uploadedImages.Featured?.PublicUrl,
+            ImageObjectKey = uploadedImages.Featured?.ObjectKey,
             Category = model.Category,
             IsPublished = model.IsPublished,
+            ShowTableOfContents = model.ShowTableOfContents,
             AuthorId = userId,
             CreatedAt = DateTime.UtcNow
         };
+        PostSectionEditor.Apply(
+            post,
+            model.Sections,
+            uploadedImages.Sections,
+            removed: []);
 
         _context.Posts.Add(post);
 
@@ -659,12 +672,9 @@ public class PostsController : Controller
         }
         catch
         {
-            if (uploadedImage is not null)
-            {
-                await DeleteImageBestEffortAsync(
-                    uploadedImage.ObjectKey,
-                    "compensating for a failed post creation");
-            }
+            await DeleteUploadedImagesAsync(
+                uploadedImages,
+                "compensating for a failed post creation");
 
             throw;
         }
@@ -683,6 +693,7 @@ public class PostsController : Controller
         var post = await _context.Posts
             .AsNoTracking()
             .Include(post => post.Author)
+            .Include(post => post.Sections)
             .FirstOrDefaultAsync(post => post.Id == id);
 
         if (post is null)
@@ -712,10 +723,11 @@ public class PostsController : Controller
             Title = post.Title,
             Slug = post.Slug,
             Summary = post.Summary,
-            Content = post.Content,
+            Sections = SectionForms(post),
             CurrentImagePath = post.ImagePath,
             Category = post.Category,
-            IsPublished = post.IsPublished
+            IsPublished = post.IsPublished,
+            ShowTableOfContents = post.ShowTableOfContents
         });
     }
 
@@ -732,8 +744,11 @@ public class PostsController : Controller
             return BadRequest();
         }
 
+        model.Sections ??= [];
+
         var existingPost = await _context.Posts
             .Include(post => post.Author)
+            .Include(post => post.Sections)
             .FirstOrDefaultAsync(
                 post => post.Id == id,
                 cancellationToken);
@@ -760,6 +775,9 @@ public class PostsController : Controller
         }
 
         model.CurrentImagePath = existingPost.ImagePath;
+        var existingSections = existingPost.Sections
+            .ToDictionary(section => section.Id);
+        RestoreSectionImages(model.Sections, existingSections);
 
         var slugAlreadyExists = await _context.Posts
             .AnyAsync(
@@ -776,7 +794,7 @@ public class PostsController : Controller
             );
         }
 
-        if (model.FeaturedImage is not null &&
+        if (model.FeaturedImage is { Length: > 0 } &&
             model.RemoveFeaturedImage)
         {
             ModelState.AddModelError(
@@ -784,9 +802,18 @@ public class PostsController : Controller
                 "Choose a replacement image or remove the current image, not both.");
         }
 
+        var sectionUploads = await ValidateSectionImagesAsync(
+            model.Sections,
+            ModelState,
+            cancellationToken);
+        PostSectionEditor.Validate(
+            model.Sections,
+            ModelState,
+            existingSections);
+
         ImageValidationResult? imageValidation = null;
 
-        if (model.FeaturedImage is not null)
+        if (model.FeaturedImage is { Length: > 0 })
         {
             imageValidation = await ImageUploadValidator.ValidateAsync(
                 model.FeaturedImage,
@@ -806,44 +833,49 @@ public class PostsController : Controller
         }
 
         var previousObjectKey = existingPost.ImageObjectKey;
-        StoredImage? uploadedImage = null;
+        var uploadedImages = await UploadImagesAsync(
+            model.FeaturedImage is { Length: > 0 }
+                ? model.FeaturedImage
+                : null,
+            imageValidation,
+            sectionUploads,
+            cancellationToken);
 
-        if (model.FeaturedImage is not null)
+        if (uploadedImages.RateLimited)
         {
-            using var lease = _imageUploadRateLimiter.Acquire(HttpContext);
-            if (!lease.IsAcquired)
-            {
-                return StatusCode(
-                    StatusCodes.Status429TooManyRequests,
-                    "Too many image uploads. Please try again later.");
-            }
-
-            await using var imageStream =
-                model.FeaturedImage.OpenReadStream();
-            uploadedImage = await _imageStorage.UploadAsync(
-                imageStream,
-                imageValidation!.ContentType!,
-                imageValidation.FileExtension!,
-                cancellationToken);
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                "Too many image uploads. Please try again later.");
         }
 
         existingPost.Title = model.Title;
         existingPost.Slug = model.Slug;
         existingPost.Summary = model.Summary;
-        existingPost.Content = model.Content;
         existingPost.Category = model.Category;
         existingPost.IsPublished = model.IsPublished;
+        existingPost.ShowTableOfContents = model.ShowTableOfContents;
         existingPost.UpdatedAt = DateTime.UtcNow;
 
-        if (uploadedImage is not null)
+        if (uploadedImages.Featured is not null)
         {
-            existingPost.ImagePath = uploadedImage.PublicUrl;
-            existingPost.ImageObjectKey = uploadedImage.ObjectKey;
+            existingPost.ImagePath = uploadedImages.Featured.PublicUrl;
+            existingPost.ImageObjectKey = uploadedImages.Featured.ObjectKey;
         }
         else if (model.RemoveFeaturedImage)
         {
             existingPost.ImagePath = null;
             existingPost.ImageObjectKey = null;
+        }
+
+        var removedSections = new List<PostSection>();
+        var replacedSectionKeys = PostSectionEditor.Apply(
+            existingPost,
+            model.Sections,
+            uploadedImages.Sections,
+            removedSections);
+        foreach (var removedSection in removedSections)
+        {
+            _context.PostSections.Remove(removedSection);
         }
 
         try
@@ -852,22 +884,27 @@ public class PostsController : Controller
         }
         catch
         {
-            if (uploadedImage is not null)
-            {
-                await DeleteImageBestEffortAsync(
-                    uploadedImage.ObjectKey,
-                    "compensating for a failed post update");
-            }
+            await DeleteUploadedImagesAsync(
+                uploadedImages,
+                "compensating for a failed post update");
 
             throw;
         }
 
         if (!string.IsNullOrWhiteSpace(previousObjectKey) &&
-            (uploadedImage is not null || model.RemoveFeaturedImage))
+            (uploadedImages.Featured is not null ||
+             model.RemoveFeaturedImage))
         {
             await DeleteImageBestEffortAsync(
                 previousObjectKey,
                 "cleaning up a replaced or removed featured image");
+        }
+
+        foreach (var objectKey in replacedSectionKeys)
+        {
+            await DeleteImageBestEffortAsync(
+                objectKey,
+                "cleaning up a replaced or removed section photo");
         }
 
         return RedirectToAction(nameof(Index));
@@ -911,6 +948,7 @@ public class PostsController : Controller
     {
         var post = await _context.Posts
             .Include(post => post.Author)
+            .Include(post => post.Sections)
             .FirstOrDefaultAsync(
                 post => post.Id == id,
                 cancellationToken);
@@ -931,12 +969,17 @@ public class PostsController : Controller
             return Forbid();
         }
 
-        var objectKey = post.ImageObjectKey;
+        var objectKeys = post.Sections
+            .Select(section => section.ImageObjectKey)
+            .Prepend(post.ImageObjectKey)
+            .Where(objectKey => !string.IsNullOrWhiteSpace(objectKey))
+            .Select(objectKey => objectKey!)
+            .ToList();
 
         _context.Posts.Remove(post);
         await _context.SaveChangesAsync(cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(objectKey))
+        foreach (var objectKey in objectKeys)
         {
             await DeleteImageBestEffortAsync(
                 objectKey,
@@ -944,6 +987,206 @@ public class PostsController : Controller
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    private sealed record SectionImageUpload(
+        int Index,
+        IFormFile File,
+        ImageValidationResult Validation);
+
+    private sealed record ImageUploadBatch(
+        bool RateLimited,
+        StoredImage? Featured,
+        IReadOnlyDictionary<int, StoredImage> Sections)
+    {
+        public IEnumerable<StoredImage> All
+        {
+            get
+            {
+                if (Featured is not null)
+                {
+                    yield return Featured;
+                }
+
+                foreach (var section in Sections.Values)
+                {
+                    yield return section;
+                }
+            }
+        }
+    }
+
+    private static List<PostSectionFormModel> SectionForms(Post post)
+    {
+        var sections = post.Sections
+            .OrderBy(section => section.SortOrder)
+            .ThenBy(section => section.Id)
+            .Select(section => new PostSectionFormModel
+            {
+                Id = section.Id,
+                Heading = section.Heading,
+                Body = section.Body,
+                ImageCaption = section.ImageCaption,
+                CurrentImagePath = section.ImagePath
+            })
+            .ToList();
+
+        if (sections.Count == 0)
+        {
+            sections.Add(new PostSectionFormModel
+            {
+                Body = post.Content
+            });
+        }
+
+        return sections;
+    }
+
+    private static void RestoreSectionImages(
+        IEnumerable<PostSectionFormModel> sections,
+        IReadOnlyDictionary<int, PostSection> existing)
+    {
+        foreach (var section in sections)
+        {
+            if (section.Id is int id &&
+                existing.TryGetValue(id, out var stored))
+            {
+                section.CurrentImagePath = stored.ImagePath;
+            }
+        }
+    }
+
+    private async Task<List<SectionImageUpload>> ValidateSectionImagesAsync(
+        IReadOnlyList<PostSectionFormModel> sections,
+        Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary modelState,
+        CancellationToken cancellationToken)
+    {
+        var uploads = new List<SectionImageUpload>();
+
+        for (var index = 0; index < sections.Count; index++)
+        {
+            var file = sections[index].Image;
+            if (file is not { Length: > 0 })
+            {
+                continue;
+            }
+
+            var validation = await ImageUploadValidator.ValidateAsync(
+                file,
+                cancellationToken,
+                "section photo");
+
+            if (!validation.IsValid)
+            {
+                modelState.AddModelError(
+                    $"Sections[{index}].Image",
+                    validation.ErrorMessage!);
+                continue;
+            }
+
+            uploads.Add(new SectionImageUpload(index, file, validation));
+        }
+
+        return uploads;
+    }
+
+    private async Task<ImageUploadBatch> UploadImagesAsync(
+        IFormFile? featuredImage,
+        ImageValidationResult? featuredValidation,
+        IReadOnlyList<SectionImageUpload> sectionImages,
+        CancellationToken cancellationToken)
+    {
+        var uploaded = new List<StoredImage>();
+        var sections = new Dictionary<int, StoredImage>();
+
+        try
+        {
+            StoredImage? featured = null;
+            if (featuredImage is not null)
+            {
+                featured = await UploadOneAsync(
+                    featuredImage,
+                    featuredValidation!,
+                    uploaded,
+                    cancellationToken);
+                if (featured is null)
+                {
+                    return new ImageUploadBatch(
+                        true,
+                        null,
+                        new Dictionary<int, StoredImage>());
+                }
+            }
+
+            foreach (var sectionImage in sectionImages)
+            {
+                var uploadedSection = await UploadOneAsync(
+                    sectionImage.File,
+                    sectionImage.Validation,
+                    uploaded,
+                    cancellationToken);
+                if (uploadedSection is null)
+                {
+                    return new ImageUploadBatch(
+                        true,
+                        null,
+                        new Dictionary<int, StoredImage>());
+                }
+
+                sections[sectionImage.Index] = uploadedSection;
+            }
+
+            return new ImageUploadBatch(false, featured, sections);
+        }
+        catch
+        {
+            await DeleteStoredImagesAsync(
+                uploaded,
+                "compensating for an image upload that failed partway");
+            throw;
+        }
+    }
+
+    private async Task<StoredImage?> UploadOneAsync(
+        IFormFile file,
+        ImageValidationResult validation,
+        List<StoredImage> uploaded,
+        CancellationToken cancellationToken)
+    {
+        using var lease = _imageUploadRateLimiter.Acquire(HttpContext);
+        if (!lease.IsAcquired)
+        {
+            await DeleteStoredImagesAsync(
+                uploaded,
+                "compensating for an image upload that exceeded the rate limit");
+            return null;
+        }
+
+        await using var imageStream = file.OpenReadStream();
+        var image = await _imageStorage.UploadAsync(
+            imageStream,
+            validation.ContentType!,
+            validation.FileExtension!,
+            cancellationToken);
+        uploaded.Add(image);
+        return image;
+    }
+
+    private async Task DeleteUploadedImagesAsync(
+        ImageUploadBatch uploadedImages,
+        string operation)
+    {
+        await DeleteStoredImagesAsync(uploadedImages.All, operation);
+    }
+
+    private async Task DeleteStoredImagesAsync(
+        IEnumerable<StoredImage> images,
+        string operation)
+    {
+        foreach (var image in images)
+        {
+            await DeleteImageBestEffortAsync(image.ObjectKey, operation);
+        }
     }
 
     private async Task DeleteImageBestEffortAsync(

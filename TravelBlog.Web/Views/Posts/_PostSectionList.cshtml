@@ -1,0 +1,169 @@
+@model PostFormViewModel
+
+<div class="mb-4" data-post-sections data-section-limit="@PostSectionLimits.MaximumCount">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Sections</h2>
+    </div>
+
+    <div data-post-section-list>
+        @for (var index = 0; index < Model.Sections.Count; index++)
+        {
+            <div class="post-section-editor" data-post-section>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h3 class="h6 mb-0" data-section-label>Section @(index + 1)</h3>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-move-up>
+                            Move up
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-move-down>
+                            Move down
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-remove-section>
+                            Remove
+                        </button>
+                    </div>
+                </div>
+
+                @if (Model.Sections[index].Id is not null)
+                {
+                    <input asp-for="Sections[index].Id" type="hidden" />
+                }
+
+                <div class="mb-3">
+                    <label asp-for="Sections[index].Heading" class="form-label"></label>
+                    <input
+                        asp-for="Sections[index].Heading"
+                        class="form-control"
+                        maxlength="@PostSectionLimits.MaximumHeadingLength"
+                        placeholder="Optional section heading" />
+                    <span asp-validation-for="Sections[index].Heading" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Sections[index].Body" class="form-label"></label>
+                    <textarea
+                        asp-for="Sections[index].Body"
+                        class="form-control"
+                        rows="8"
+                        maxlength="@PostContentLimits.MaximumLength"
+                        placeholder="Write this section."></textarea>
+                    <span asp-validation-for="Sections[index].Body" class="text-danger"></span>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Sections[index].CurrentImagePath))
+                {
+                    <div class="mb-3" data-current-image>
+                        <p class="form-label">Current section photo</p>
+                        <img
+                            src="@SiteBranding.ResolveImageUrl(Model.Sections[index].CurrentImagePath!, Url)"
+                            class="img-fluid rounded mb-3 post-section-image"
+                            alt="Current section photo" />
+                        <div class="form-check">
+                            <input asp-for="Sections[index].RemoveImage" class="form-check-input" />
+                            <label asp-for="Sections[index].RemoveImage" class="form-check-label"></label>
+                        </div>
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label asp-for="Sections[index].Image" class="form-label"></label>
+                    <input
+                        asp-for="Sections[index].Image"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        class="form-control" />
+                    <div class="form-text">
+                        Optional. Choose a JPEG, PNG, WebP, or GIF image up to 5 MB.
+                    </div>
+                    <span asp-validation-for="Sections[index].Image" class="text-danger"></span>
+                </div>
+
+                <div class="mb-0">
+                    <label asp-for="Sections[index].ImageCaption" class="form-label"></label>
+                    <input
+                        asp-for="Sections[index].ImageCaption"
+                        class="form-control"
+                        maxlength="@PostSectionLimits.MaximumCaptionLength"
+                        placeholder="Optional caption" />
+                    <span asp-validation-for="Sections[index].ImageCaption" class="text-danger"></span>
+                </div>
+            </div>
+        }
+    </div>
+
+    <template data-post-section-template>
+        <div class="post-section-editor" data-post-section>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h3 class="h6 mb-0" data-section-label>Section</h3>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-move-up>
+                        Move up
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-move-down>
+                        Move down
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-remove-section>
+                        Remove
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="Sections_0__Heading">Heading</label>
+                <input
+                    class="form-control"
+                    type="text"
+                    name="Sections[0].Heading"
+                    id="Sections_0__Heading"
+                    maxlength="@PostSectionLimits.MaximumHeadingLength"
+                    placeholder="Optional section heading" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="Sections_0__Body">Section text</label>
+                <textarea
+                    class="form-control"
+                    rows="8"
+                    name="Sections[0].Body"
+                    id="Sections_0__Body"
+                    maxlength="@PostContentLimits.MaximumLength"
+                    placeholder="Write this section."></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="Sections_0__Image">Section photo</label>
+                <input
+                    class="form-control"
+                    type="file"
+                    name="Sections[0].Image"
+                    id="Sections_0__Image"
+                    accept="image/jpeg,image/png,image/webp,image/gif" />
+                <div class="form-text">
+                    Optional. Choose a JPEG, PNG, WebP, or GIF image up to 5 MB.
+                </div>
+            </div>
+
+            <div class="mb-0">
+                <label class="form-label" for="Sections_0__ImageCaption">Caption</label>
+                <input
+                    class="form-control"
+                    type="text"
+                    name="Sections[0].ImageCaption"
+                    id="Sections_0__ImageCaption"
+                    maxlength="@PostSectionLimits.MaximumCaptionLength"
+                    placeholder="Optional caption" />
+            </div>
+        </div>
+    </template>
+
+    <button type="button" class="btn btn-outline-primary" data-add-section>
+        Add section
+    </button>
+    <div class="form-text mt-2">
+        Use a heading when a section should appear in the contents.
+        Each section can include one photo.
+    </div>
+    <span asp-validation-for="Sections" class="text-danger"></span>
+</div>
+
+<script src="~/js/post-sections.js" asp-append-version="true" defer></script>
