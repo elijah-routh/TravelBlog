@@ -1,0 +1,26 @@
+@model PortfolioViewModel
+
+@{
+    ViewData["Title"] = "Portfolio";
+}
+
+<section class="content-section">
+    <div class="container">
+        <h1 class="mb-3">Portfolio</h1>
+
+        <p class="portfolio-intro">
+            Computer science projects I have worked on.
+        </p>
+
+        <div class="row g-4">
+            @foreach (var project in Model.Projects)
+            {
+                <div class="col-md-6 col-xl-4">
+                    <partial
+                        name="_PortfolioCard"
+                        model="project" />
+                </div>
+            }
+        </div>
+    </div>
+</section>

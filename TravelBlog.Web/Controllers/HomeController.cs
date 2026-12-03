@@ -99,11 +99,25 @@ public class HomeController : Controller
         return View();
     }
 
+    [Route("/terratrot/privacy")]
+    public IActionResult TerratrotPrivacy()
+    {
+        return View();
+    }
+
     public IActionResult Faq()
     {
         return View(new FaqViewModel
         {
             Items = SiteFaq.Items
+        });
+    }
+
+    public IActionResult Portfolio()
+    {
+        return View(new PortfolioViewModel
+        {
+            Projects = SitePortfolio.Projects
         });
     }
 

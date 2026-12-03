@@ -131,9 +131,57 @@ public sealed class SitePagesTests
         using var client = CreateClient();
         var html = await client.GetStringAsync("/");
 
+        Assert.Contains(">Portfolio</a>", html);
         Assert.Contains(">FAQ</a>", html);
         Assert.Contains(">Contact</a>", html);
         Assert.Contains(">Privacy</a>", html);
+    }
+
+    [Fact]
+    public async Task PrivacyPageRendersSitePolicy()
+    {
+        using var client = CreateClient();
+        var html = await client.GetStringAsync("/Home/Privacy");
+
+        Assert.Contains(">Privacy Policy for Giant Lampoon</h1>", html);
+        Assert.Contains("Last updated: November 26, 2026", html);
+        Assert.Contains("tb_viewer", html);
+        Assert.Contains("Closing an account", html);
+        Assert.Contains("href=\"mailto:elijah@giantlampoon.com\"", html);
+        Assert.DoesNotContain("social security number", html);
+    }
+
+    [Fact]
+    public async Task TerratrotPrivacyPageRendersPolicyWithoutSiteLink()
+    {
+        using var client = CreateClient();
+        var html = await client.GetStringAsync("/terratrot/privacy");
+
+        Assert.Contains(">Privacy Policy for Terratrot</h1>", html);
+        Assert.Contains("Last updated: November 26, 2026", html);
+        Assert.Contains("saved only on your phone", html);
+        Assert.Contains("demotiles.maplibre.org", html);
+        Assert.Contains("Wikimedia Commons", html);
+        Assert.Contains("href=\"mailto:elijah@giantlampoon.com\"", html);
+
+        var homeHtml = await client.GetStringAsync("/");
+        Assert.DoesNotContain("/terratrot/privacy", homeHtml);
+    }
+
+    [Fact]
+    public async Task PortfolioPageListsProjects()
+    {
+        using var client = CreateClient();
+        var html = await client.GetStringAsync("/Home/Portfolio");
+
+        Assert.Contains(">Portfolio</h1>", html);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(html, "portfolio-card__title").Count);
+        Assert.Contains("Giant Lampoon", html);
+        Assert.Contains("DinoToss", html);
+        Assert.Contains("Terratrot", html);
+        Assert.Contains("https://eliscookie.itch.io/dinotoss", html);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "See more").Count);
+        Assert.Contains(">Portfolio</a>", html);
     }
 
     [Fact]

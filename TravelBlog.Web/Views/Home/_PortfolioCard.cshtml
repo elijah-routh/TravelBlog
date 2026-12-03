@@ -1,0 +1,27 @@
+@model PortfolioProject
+
+<article class="portfolio-card">
+    <img
+        class="portfolio-card__picture"
+        src="@Url.Content(Model.PicturePath)"
+        alt="" />
+
+    <div class="portfolio-card__body">
+        <h2 class="portfolio-card__title">
+            @Model.Title
+        </h2>
+
+        <p class="portfolio-card__description">
+            @Model.Description
+        </p>
+
+        @if (!string.IsNullOrWhiteSpace(Model.SeeMoreUrl))
+        {
+            <a
+                class="portfolio-card__link"
+                href="@Model.SeeMoreUrl">
+                See more
+            </a>
+        }
+    </div>
+</article>
